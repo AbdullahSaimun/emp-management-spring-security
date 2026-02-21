@@ -1,12 +1,3 @@
-Here is your **complete combined `README.md` file** (single, clean, production-ready document).
-
-You can copy everything below directly into your project root as:
-
-```
-README.md
-```
-
----
 
 # Employee Management System
 
@@ -29,7 +20,7 @@ This project demonstrates:
 * Spring Boot 3+
 * Spring Security
 * Spring Data JPA (Hibernate)
-* MySQL / PostgreSQL
+* PostgreSQL
 * JWT (io.jsonwebtoken)
 * Maven
 
@@ -39,8 +30,11 @@ This project demonstrates:
 
 ```
 com.saimun.employeemanagement
-│
+├── common
 ├── controller
+├── datainitializer
+├── dto
+├── exception
 ├── service
 ├── repo
 ├── model
@@ -63,19 +57,24 @@ Represents an organizational unit.
 **Relationship**
 
 * One Department → Many Users
+* One Department → Many Employees
 
 ```java
 @Entity
 public class Department {
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+  @Column(nullable = false, unique = true)
+  private String name;
 
-    private String name;
+  @OneToMany(mappedBy = "department",
+          cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+  private Set<User> users;
 
-    @OneToMany(mappedBy = "department")
-    private List<User> users;
+  @OneToMany(mappedBy = "department", fetch = FetchType.LAZY)
+  private Set<Employee> employees;
 }
 ```
 
@@ -92,16 +91,17 @@ Defines system roles such as ADMIN, HR, USER.
 ```java
 @Entity
 public class Role {
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+  @Column(nullable = false, unique = true)
+  private String name;
 
-    private String name;
-
-    @ManyToMany(mappedBy = "roles")
-    private Set<User> users;
+  @ManyToMany(mappedBy = "roles", fetch = FetchType.LAZY)
+  private Set<User> users;
 }
+
 ```
 
 ---
@@ -118,19 +118,26 @@ Represents authenticated system user.
 ```java
 @Entity
 public class User {
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+  @Column(nullable = false, unique = true)
+  private String username;
 
-    private String username;
-    private String password;
+  @Column(nullable = false)
+  private String password;
 
-    @ManyToOne
-    private Department department;
+  @ManyToOne(fetch = FetchType.LAZY)
+  private Department department;
 
-    @ManyToMany
-    private Set<Role> roles;
+  @ManyToMany(fetch = FetchType.EAGER)
+  @JoinTable(name = "user_roles",
+          joinColumns = @JoinColumn(name = "user_id"),
+          inverseJoinColumns = @JoinColumn(name = "role_id"))
+  private Set<Role> roles;
+
+
 }
 ```
 
@@ -142,21 +149,28 @@ Represents employee profile information.
 
 **Relationship**
 
-* One Employee ↔ One User
+* One Employee ↔ One Department
 
 ```java
 @Entity
 public class Employee {
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+  @Column(nullable = false)
+  private String name;
 
-    private String name;
-    private String email;
+  @Column(nullable = false)
+  private String email;
 
-    @OneToOne
-    private User user;
+  @Column(nullable = false)
+  private Double salary;
+
+  // Employee belongs to one department
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "department_id", nullable = false)
+  private Department department;
 }
 ```
 
@@ -299,30 +313,6 @@ Process:
 
 ---
 
-# 🛡 JWT Details
-
-Access Token contains:
-
-* Subject (username)
-* Roles
-* Department ID
-* Issued time
-* Expiration time
-
-Example payload:
-
-```json
-{
-  "sub": "admin",
-  "roles": ["ADMIN"],
-  "departmentId": 1,
-  "iat": 1700000000,
-  "exp": 1700000900
-}
-```
-
----
-
 # ⚙️ Security Configuration
 
 * CSRF disabled (REST API)
@@ -408,15 +398,5 @@ This project demonstrates:
 * Stateless authentication architecture
 * Secure logout handling
 
-It is designed as a strong backend foundation for real-world enterprise applications.
 
----
 
-If you want, I can now:
-
-* Add a database schema diagram section
-* Add API documentation section
-* Convert this into enterprise-grade documentation
-* Create architecture flow diagram explanation
-
-Tell me what level you want to go next 🚀
